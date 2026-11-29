@@ -1,0 +1,9 @@
+target/
+docs/
+deployment/
+.git/
+.env
+*.log
+*.iml
+.idea/
+.vscode/

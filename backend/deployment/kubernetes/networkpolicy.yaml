@@ -1,0 +1,19 @@
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-backend-to-pgvector
+  namespace: url-shorter
+spec:
+  podSelector:
+    matchLabels:
+      app: postgres-pgvector
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app: url-shorter-backend
+      ports:
+        - protocol: TCP
+          port: 5432

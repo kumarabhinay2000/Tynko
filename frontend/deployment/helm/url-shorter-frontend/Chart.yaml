@@ -1,0 +1,6 @@
+apiVersion: v2
+name: url-shorter-frontend
+description: LinkVault AI URL Shortener React + TypeScript + Vite SPA Helm Chart
+type: application
+version: 0.1.0
+appVersion: "0.5.0"

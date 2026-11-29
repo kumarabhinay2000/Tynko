@@ -1,0 +1,54 @@
+groups:
+  - name: url_shorter_backend_alerts
+    rules:
+      - alert: UrlShorterBackendDown
+        expr: up{job="url-shorter-backend"} == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "URL Shortener backend target is down"
+          description: "Prometheus cannot scrape backend:8080/actuator/prometheus for >1 minute."
+
+      - alert: HighServerErrorRate5xx
+        expr: |
+          sum(rate(http_server_requests_seconds_count{status=~"5.."}[5m]))
+          /
+          clamp_min(sum(rate(http_server_requests_seconds_count[5m])), 0.001) > 0.02
+        for: 3m
+        labels:
+          severity: critical
+        annotations:
+          summary: "High HTTP 5xx error rate (> 2%)"
+          description: "More than 2% of backend HTTP requests returned 5xx over the last 5 minutes."
+
+      - alert: HighRedirectLatencyP95
+        expr: |
+          histogram_quantile(
+            0.95,
+            sum(rate(http_server_requests_seconds_bucket{uri="/{shortCode}"}[5m])) by (le)
+          ) > 0.25
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Redirect p95 latency above 250ms"
+          description: "GET /{shortCode} p95 latency exceeded 250ms for 5 minutes."
+
+      - alert: HighRateLimitRejections429
+        expr: sum(rate(http_server_requests_seconds_count{status="429"}[5m])) > 1
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Frequent 429 rate-limit rejections"
+          description: "Bucket4j is rejecting >1 req/sec with HTTP 429."
+
+      - alert: AiCircuitBreakerOpen
+        expr: resilience4j_circuitbreaker_state{name="aiServiceBreaker",state="open"} == 1
+        for: 1m
+        labels:
+          severity: warning
+        annotations:
+          summary: "AI CircuitBreaker is OPEN"
+          description: "Resilience4j circuit breaker tripped due to upstream LLM provider failures."

@@ -1,0 +1,9 @@
+node_modules/
+dist/
+docs/
+deployment/
+.git/
+*.log
+.idea/
+.vscode/
+coverage/

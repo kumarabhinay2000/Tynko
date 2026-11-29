@@ -1,0 +1,131 @@
+spring:
+  application:
+    name: url-shorter-backend
+  config:
+    import:
+      - optional:file:.env[.properties]
+      - optional:file:../.env[.properties]
+  lifecycle:
+    timeout-per-shutdown-phase: 20s
+  datasource:
+    url: jdbc:postgresql://${POSTGRES_HOST:localhost}:${POSTGRES_PORT:5432}/${POSTGRES_DB:urlshorter}
+    username: ${POSTGRES_USER:postgres}
+    password: ${POSTGRES_PASSWORD:kshitij025}
+    driver-class-name: org.postgresql.Driver
+  flyway:
+    enabled: true
+    baseline-on-migrate: true
+  mail:
+    host: ${SPRING_MAIL_HOST:${MAIL_HOST:smtp.gmail.com}}
+    port: ${SPRING_MAIL_PORT:${MAIL_PORT:587}}
+    username: ${SPRING_MAIL_USERNAME:${MAIL_USERNAME:}}
+    password: ${SPRING_MAIL_PASSWORD:${MAIL_PASSWORD:}}
+    properties:
+      mail:
+        smtp:
+          auth: ${SPRING_MAIL_SMTP_AUTH:${MAIL_SMTP_AUTH:true}}
+          starttls:
+            enable: ${SPRING_MAIL_SMTP_STARTTLS:${MAIL_STARTTLS:true}}
+          connectiontimeout: 5000
+          timeout: 5000
+          writetimeout: 5000
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    open-in-view: false
+  ai:
+    model:
+      chat: ${AI_PROVIDER:groq}
+      embedding:
+        text: ${AI_EMBEDDING_PROVIDER:none}
+    # =========================================================================
+    # Google Gemini (GenAI) - Disconnected / commented out for now
+    # Kept in comments without removing code as requested
+    # =========================================================================
+    # google:
+    #   genai:
+    #     api-key: ${AI_API_KEY:}
+    #     chat:
+    #       options:
+    #         model: ${AI_CHAT_MODEL:gemini-2.5-flash}
+    #     embedding:
+    #       api-key: ${AI_API_KEY:}
+    #       text:
+    #         options:
+    #           model: ${AI_EMBEDDING_MODEL:text-embedding-004}
+    openai:
+      api-key: ${GROQ_API_KEY:${AI_API_KEY:${OPENAI_API_KEY:}}}
+      base-url: ${GROQ_BASE_URL:${OPENAI_BASE_URL:https://api.groq.com/openai/v1}}
+      timeout: ${GROQ_TIMEOUT_SECONDS:30}s
+      max-retries: ${GROQ_MAX_RETRIES:3}
+      chat:
+        options:
+          model: ${GROQ_MODEL:${AI_CHAT_MODEL:openai/gpt-oss-120b}}
+          temperature: ${GROQ_TEMPERATURE:0.2}
+      embedding:
+        options:
+          model: ${AI_EMBEDDING_MODEL:text-embedding-3-small}
+          dimensions: ${AI_EMBEDDING_DIMENSIONS:768}
+    ollama:
+      base-url: ${OLLAMA_BASE_URL:http://localhost:11434}
+      chat:
+        options:
+          model: ${AI_CHAT_MODEL:llama3.2}
+      embedding:
+        options:
+          model: ${AI_EMBEDDING_MODEL:nomic-embed-text}
+    vectorstore:
+      pgvector:
+        initialize-schema: true
+        dimensions: ${AI_EMBEDDING_DIMENSIONS:768}
+        index-type: HNSW
+        distance-type: COSINE_DISTANCE
+    session:
+      time-to-live: 30d
+      repository:
+        jdbc:
+          initialize-schema: always
+
+server:
+  port: 8080
+  shutdown: graceful
+  forward-headers-strategy: framework
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics,prometheus
+  endpoint:
+    health:
+      show-details: always
+      probes:
+        enabled: true
+  health:
+    mail:
+      enabled: false
+
+springdoc:
+  swagger-ui:
+    path: /swagger-ui.html
+
+app:
+  base-url: ""
+  cors:
+    allowed-origins: http://localhost:5173,http://127.0.0.1:5173,http://192.168.1.37:5173
+  security:
+    jwt-secret: ${JWT_SECRET:urlshorter-local-dev-jwt-signing-secret-key-2026-change-in-prod}
+    jwt-expiration-ms: 86400000
+  otp:
+    expiration-minutes: ${OTP_EXPIRATION_MINUTES:10}
+  ai:
+    async-indexing: true
+    rag:
+      similarity-threshold: 0.35
+  cleanup:
+    expired-cron: "0 */30 * * * *"
+  rate-limit:
+    enabled: true
+    ai-requests-per-minute: 20
+    shorten-requests-per-minute: 40
+    redirect-requests-per-minute: 240

@@ -1,0 +1,18 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ .Release.Name }}-config
+data:
+  POSTGRES_HOST: {{ .Values.env.POSTGRES_HOST | quote }}
+  POSTGRES_PORT: {{ .Values.env.POSTGRES_PORT | quote }}
+  POSTGRES_DB: {{ .Values.env.POSTGRES_DB | quote }}
+  POSTGRES_USER: {{ .Values.env.POSTGRES_USER | quote }}
+  AI_PROVIDER: {{ .Values.env.AI_PROVIDER | quote }}
+  AI_EMBEDDING_PROVIDER: {{ .Values.env.AI_EMBEDDING_PROVIDER | quote }}
+  AI_CHAT_MODEL: {{ .Values.env.AI_CHAT_MODEL | quote }}
+  AI_EMBEDDING_MODEL: {{ .Values.env.AI_EMBEDDING_MODEL | quote }}
+  AI_EMBEDDING_DIMENSIONS: {{ .Values.env.AI_EMBEDDING_DIMENSIONS | quote }}
+  APP_BASE_URL: {{ .Values.env.APP_BASE_URL | quote }}
+  SPRINGDOC_API_DOCS_ENABLED: {{ .Values.env.SPRINGDOC_API_DOCS_ENABLED | quote }}
+  SPRINGDOC_SWAGGER_UI_ENABLED: {{ .Values.env.SPRINGDOC_SWAGGER_UI_ENABLED | quote }}
+  MANAGEMENT_ENDPOINT_HEALTH_SHOW_DETAILS: {{ .Values.env.MANAGEMENT_ENDPOINT_HEALTH_SHOW_DETAILS | quote }}

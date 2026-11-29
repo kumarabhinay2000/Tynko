@@ -1,0 +1,30 @@
+replicaCount: 2
+
+image:
+  repository: ghcr.io/your-org/url-shorter-frontend
+  tag: "latest"
+  pullPolicy: IfNotPresent
+
+service:
+  type: ClusterIP
+  port: 80
+  targetPort: 8080
+
+backendService:
+  name: url-shorter-backend
+  port: 80
+
+ingress:
+  enabled: true
+  className: nginx
+  host: app.sho.rt
+  tlsSecretName: url-shorter-frontend-tls
+  clusterIssuer: letsencrypt-prod
+
+resources:
+  requests:
+    cpu: 50m
+    memory: 64Mi
+  limits:
+    cpu: 250m
+    memory: 192Mi

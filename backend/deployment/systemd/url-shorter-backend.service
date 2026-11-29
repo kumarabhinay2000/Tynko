@@ -1,0 +1,28 @@
+[Unit]
+Description=AI URL Shortener Spring Boot Backend Service
+After=network.target postgresql.service
+Requires=postgresql.service
+
+[Service]
+Type=simple
+User=urlshorter
+Group=urlshorter
+WorkingDirectory=/opt/urlshorter
+EnvironmentFile=/etc/urlshorter/urlshorter.env
+ExecStart=/usr/lib/jvm/jdk-27/bin/java -XX:+UseContainerSupport -XX:MaxRAMPercentage=75.0 -jar /opt/urlshorter/url-shorter-backend.jar
+SuccessExitStatus=143
+TimeoutStopSec=30
+Restart=on-failure
+RestartSec=5
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=url-shorter-backend
+
+# Basic systemd hardening
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ReadWritePaths=/opt/urlshorter
+
+[Install]
+WantedBy=multi-user.target
