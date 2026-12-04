@@ -1,177 +1,180 @@
-import { useState } from 'react'
-import type { AiStatusResponse, SystemInfoResponse } from '../types/url'
-import { LiquidHeroVisualizer } from './LiquidHeroVisualizer'
+import { useEffect, useRef, useState } from 'react'
 
-interface CuttlyLandingSectionsProps {
-  systemInfo: SystemInfoResponse | null
-  aiStatus: AiStatusResponse | null
-  onTryShortener: () => void
-}
+type FeatureTabId = 'links' | 'qr' | 'manage'
 
-export function CuttlyLandingSections({
-  systemInfo,
-  aiStatus,
-  onTryShortener,
-}: CuttlyLandingSectionsProps) {
-  const [activeFeatureTab, setActiveFeatureTab] = useState<'links' | 'qr' | 'manage'>('links')
-  const [openFaqIndex, setOpenFaqIndex] = useState<number | null>(0)
+const FEATURE_TABS: { id: FeatureTabId; label: string; icon: string; index: number }[] = [
+  { id: 'links', label: 'Short links', icon: '🔗', index: 0 },
+  { id: 'qr', label: 'Instant QR Codes', icon: '▦', index: 1 },
+  { id: 'manage', label: 'Manage your links', icon: '⚡', index: 2 },
+]
 
-  const partnerLogos = [
-    { name: 'Stellar', icon: '★ Stellar' },
-    { name: 'Solana', icon: '◎ Solana' },
-    { name: 'Adobe', icon: '▲ Adobe' },
-    { name: 'Discord', icon: '● Discord' },
-    { name: 'PostgreSQL', icon: '🐘 PostgreSQL' },
-    { name: 'Spring Boot', icon: '🍃 Spring' },
-    { name: 'Docker', icon: '🐳 Docker' },
-    { name: 'Groq AI', icon: '⚡ Groq' },
-  ]
+const FEATURE_CARDS: {
+  id: string
+  tabId: FeatureTabId
+  icon: string
+  title: string
+  text: string
+  image: string
+  alt: string
+}[] = [
+  {
+    id: 'feature-card-links',
+    tabId: 'links',
+    icon: '🔗',
+    title: 'Share links',
+    text: 'Tynko lets you shorten and customize links across all social channels, mobile apps, and websites effortlessly.',
+    image: '/visuals/feature-share-links.jpg',
+    alt: 'Share shortened links across mobile, laptop, email, and chat',
+  },
+  {
+    id: 'feature-card-qr',
+    tabId: 'qr',
+    icon: '📈',
+    title: 'Drive conversions',
+    text: 'Direct your visitors through fast, security-checked routes to clean destination pages with instant QR access.',
+    image: '/visuals/feature-drive-conversions.jpg',
+    alt: 'Fast secure link routing driving higher conversions',
+  },
+  {
+    id: 'feature-card-manage',
+    tabId: 'manage',
+    icon: '📊',
+    title: 'Track results',
+    text: 'Use live click telemetry in your profile workspace to monitor campaign traffic and audience reach in real time.',
+    image: '/visuals/feature-track-results.jpg',
+    alt: 'Real-time click analytics dashboard and telemetry chart',
+  },
+]
 
-  const featureTabs = [
-    { id: 'links' as const, label: 'Short links', icon: '🔗' },
-    { id: 'qr' as const, label: 'Instant QR Codes', icon: '▦' },
-    { id: 'manage' as const, label: 'Manage your links', icon: '⚡' },
-  ]
+const HOW_IT_WORKS_STEPS = [
+  {
+    step: '01',
+    title: 'Paste Destination URL',
+    desc: 'Enter any long web address into the shortener box. URLs are safely validated and prepared for instant compression.',
+    tag: 'Fast and Simple',
+    image: '/visuals/step-1-paste-url.jpg',
+    alt: 'Pasting a long URL into Tynko for instant compression',
+  },
+  {
+    step: '02',
+    title: 'Customize Slug and Expiration',
+    desc: 'Create an easy to remember custom path or select an expiration timer (1 hour, 24 hours, 7 days, or 30 days).',
+    tag: 'Full Control',
+    image: '/visuals/step-2-customize-slug.jpg',
+    alt: 'Customizing a short URL slug and expiration countdown timer',
+  },
+  {
+    step: '03',
+    title: 'Get Short Link and QR Code',
+    desc: 'Instantly copy your compact URL or open and download high resolution QR codes ready for mobile sharing or print.',
+    tag: 'Instant Delivery',
+    image: '/visuals/step-3-qr-delivery.jpg',
+    alt: 'Scanning an instant Tynko QR code with a smartphone',
+  },
+]
 
-  const steps = [
-    {
-      step: '01',
-      title: 'Paste Destination URL',
-      desc: 'Enter any long web address into the shortener box. URLs are safely validated and prepared for instant compression.',
-      tag: 'Fast and Simple',
-    },
-    {
-      step: '02',
-      title: 'Customize Slug and Expiration',
-      desc: 'Create an easy to remember custom path or select an expiration timer (1 hour, 24 hours, 7 days, or 30 days).',
-      tag: 'Full Control',
-    },
-    {
-      step: '03',
-      title: 'Get Short Link and QR Code',
-      desc: 'Instantly copy your compact URL or download high resolution QR codes ready for mobile sharing or print.',
-      tag: 'Instant Delivery',
-    },
-  ]
+export function CuttlyLandingSections() {
+  const [activeFeatureTab, setActiveFeatureTab] = useState<FeatureTabId>('links')
+  const trackRef = useRef<HTMLDivElement | null>(null)
+  const isManualScrollRef = useRef(false)
 
-  const testimonials = [
-    {
-      name: 'Shannon Friisbie',
-      role: 'Chief of Staff, Slice',
-      quote:
-        'Have a great experience with Tynko. It appreciates the afford ability of link shortening without compromising on quality. The interface offers solid functionality for campaigns.',
-      avatar: 'SF',
-      color: '#3b82f6',
-    },
-    {
-      name: 'Lisa Bionic',
-      role: 'Online Acquisition Specialist',
-      quote:
-        'The ease of navigation, combined with reliable link shortening, makes it an essential asset. Tynko seamlessly blends into my workflow.',
-      avatar: 'LB',
-      color: '#10b981',
-    },
-    {
-      name: 'Harry Rinkle',
-      role: 'Influencer Marketer',
-      quote:
-        'As a digital marketer, Tynko has become an indispensable tool in my arsenal. The ability to create branded short links and monitor real time clicks is a game changer.',
-      avatar: 'HR',
-      color: '#f59e0b',
-    },
-    {
-      name: 'Amir Salem',
-      role: 'Partner Technologies',
-      quote:
-        'Tynko delivers exceptional reliability. It is my go to for quick link sharing. The instant downloadable QR codes save our team hours every week.',
-      avatar: 'AS',
-      color: '#8b5cf6',
-    },
-    {
-      name: 'David Wichelen',
-      role: 'Regional Director',
-      quote:
-        'What sets Tynko apart is exceptional speed and responsive customer support. The user interface is straightforward, and the link tracking features are robust.',
-      avatar: 'DW',
-      color: '#ec4899',
-    },
-    {
-      name: 'Khaleeq Paracha',
-      role: 'Associate Strategist',
-      quote:
-        'Smashing experience! Tynko is user friendly in design and seamless in performance. Navigating the interface is a breeze, and the intuitive controls make link sharing effortless.',
-      avatar: 'KP',
-      color: '#06b6d4',
-    },
-  ]
+  useEffect(() => {
+    if (typeof window === 'undefined') {
+      return
+    }
 
-  const faqs = [
-    {
-      q: 'What is a URL shortener?',
-      a: 'A URL shortener turns long, complicated web links into short, memorable web addresses that are easy to share in emails, social media, SMS, and printed materials.',
-    },
-    {
-      q: 'What is a QR Code?',
-      a: 'A QR Code is a two dimensional barcode that can be scanned by smartphones to instantly open websites, short links, or product landing pages without typing.',
-    },
-    {
-      q: 'Benefits of a short URL',
-      a: 'Short URLs look cleaner, prevent broken links when pasting, save character counts in messages, and allow real time click tracking and analytics.',
-    },
-    {
-      q: 'What can a QR Code do?',
-      a: 'Instant QR Codes generated by Tynko can be downloaded in high resolution PNG format, printed on flyers or packaging, and track visitor engagement.',
-    },
-    {
-      q: 'What is a custom URL shortener?',
-      a: 'A custom shortener allows you to personalize the ending alias of your short link (like /launch or /portfolio) so users recognize your brand immediately.',
-    },
-    {
-      q: 'Can I track clicks on my links in real time?',
-      a: 'Yes, every short link includes real time click metrics and redirection telemetry without invading user privacy.',
-    },
-    {
-      q: 'Are generated QR codes permanent?',
-      a: 'Yes, all generated QR codes route directly to your short link and remain functional as long as your link is active.',
-    },
-    {
-      q: 'Is there an API available for developers?',
-      a: 'Tynko provides full REST APIs, Swagger documentation, and token based authentication for seamless programmatic integration.',
-    },
-  ]
+    let rafId: number | null = null
+
+    const updateActiveFromScroll = () => {
+      rafId = null
+      if (isManualScrollRef.current) {
+        return
+      }
+
+      const trackEl = trackRef.current
+      if (!trackEl) {
+        return
+      }
+
+      const rect = trackEl.getBoundingClientRect()
+      const scrollable = rect.height - window.innerHeight
+      if (scrollable <= 40) {
+        return
+      }
+
+      const progress = Math.min(1, Math.max(0, -rect.top / scrollable))
+      if (progress < 0.34) {
+        setActiveFeatureTab('links')
+      } else if (progress < 0.68) {
+        setActiveFeatureTab('qr')
+      } else {
+        setActiveFeatureTab('manage')
+      }
+    }
+
+    const onScroll = () => {
+      if (rafId === null) {
+        rafId = window.requestAnimationFrame(updateActiveFromScroll)
+      }
+    }
+
+    window.addEventListener('scroll', onScroll, { passive: true })
+    window.addEventListener('resize', onScroll, { passive: true })
+    return () => {
+      window.removeEventListener('scroll', onScroll)
+      window.removeEventListener('resize', onScroll)
+      if (rafId !== null) {
+        window.cancelAnimationFrame(rafId)
+      }
+    }
+  }, [])
+
+  const handleFeatureTabClick = (tabId: FeatureTabId, index: number) => {
+    setActiveFeatureTab(tabId)
+    const trackEl = trackRef.current
+    if (!trackEl || typeof window === 'undefined') {
+      return
+    }
+
+    const rect = trackEl.getBoundingClientRect()
+    const scrollable = rect.height - window.innerHeight
+    if (scrollable <= 40) {
+      return
+    }
+
+    const targetFractions = [0.05, 0.5, 0.92]
+    const trackTop = rect.top + window.scrollY
+    const targetScrollY = trackTop + scrollable * targetFractions[index]
+
+    isManualScrollRef.current = true
+    window.scrollTo({ top: targetScrollY, behavior: 'smooth' })
+    window.setTimeout(() => {
+      isManualScrollRef.current = false
+    }, 650)
+  }
 
   return (
     <div className="cuttly-sections">
-      {/* 1. Logo Cloud Section */}
-      <section className="cuttly-partner-cloud">
-        <p className="cuttly-partner-kicker">
-          We work with modern platforms to deliver reliable redirects 🚀
-        </p>
-        <div className="cuttly-logos-row">
-          {partnerLogos.map((item) => (
-            <div key={item.name} className="cuttly-logo-item">
-              <span className="cuttly-logo-text">{item.icon}</span>
-            </div>
-          ))}
-        </div>
-      </section>
-
-      {/* 2. How Tynko Works (3-Step Guide) */}
-      <section className="cuttly-how-it-works inner-wrap" style={{ marginTop: 24, marginBottom: 48 }}>
-        <div className="cuttly-feature-header" style={{ margin: '0 auto 36px', textAlign: 'center' }}>
-          <span className="cuttly-card-kicker">Simple 3-Step Process</span>
+      {/* 1. How Tynko Works (3-Step Guide with Visuals) */}
+      <section className="cuttly-how-it-works inner-wrap">
+        <div className="cuttly-feature-header">
           <h2 className="cuttly-section-title">How Tynko Works</h2>
-          <p className="cuttly-section-sub">
-            Transform long, cumbersome web addresses into fast, secure short paths and QR codes in seconds.
-          </p>
         </div>
 
         <div className="steps-grid">
-          {steps.map((item) => (
+          {HOW_IT_WORKS_STEPS.map((item) => (
             <div key={item.step} className="step-card glass-card">
               <div className="step-number-wrap">
                 <span className="step-number">{item.step}</span>
                 <span className="step-tag">{item.tag}</span>
+              </div>
+              <div className="step-visual-frame">
+                <img
+                  src={item.image}
+                  alt={item.alt}
+                  className="step-visual-img"
+                  loading="lazy"
+                />
               </div>
               <h3 className="step-title">{item.title}</h3>
               <p className="step-desc">{item.desc}</p>
@@ -180,252 +183,65 @@ export function CuttlyLandingSections({
         </div>
       </section>
 
-      {/* 3. Explore Features Section */}
-      <section className="cuttly-feature-section">
-        <div className="cuttly-feature-header">
-          <span className="cuttly-card-kicker">Built for Speed and Reach</span>
-          <h2 className="cuttly-section-title">
-            Everything You Need to Share Smarter
-          </h2>
-          <p className="cuttly-section-sub">
-            Explore features for more <span className="cuttly-emoji-accent">⚡</span> efficiency. Use Tynko to save your hours of work.
-          </p>
+      {/* 2. Explore Features Section (Pinned Left Crossfading Card + Right Mid-Centered Copy) */}
+      <section className="cuttly-feature-section inner-wrap">
+        <div ref={trackRef} className="cuttly-scroll-track">
+          <div className="cuttly-sticky-showcase cuttly-sticky-viewport">
+            {/* Left Column: Single Pinned Card Stage that slowly crossfades on scroll */}
+            <div className="cuttly-scrolling-cards cuttly-pinned-stage">
+              {FEATURE_CARDS.map((card) => {
+                const isActive = activeFeatureTab === card.tabId
+                return (
+                  <article
+                    key={card.id}
+                    id={card.id}
+                    aria-hidden={!isActive}
+                    className={`cuttly-scroll-card cuttly-pinned-card ${isActive ? 'cuttly-pinned-card--active' : 'cuttly-pinned-card--inactive'}`}
+                  >
+                    <div className="cuttly-scroll-card-media">
+                      <img
+                        src={card.image}
+                        alt={card.alt}
+                        className="cuttly-scroll-card-img"
+                        loading="lazy"
+                      />
+                    </div>
+                    <div className="cuttly-scroll-card-body">
+                      <div className="cuttly-scroll-card-head">
+                        <span className="cuttly-pillar-icon">{card.icon}</span>
+                        <h4 className="cuttly-pillar-title">{card.title}</h4>
+                      </div>
+                      <p className="cuttly-pillar-text">{card.text}</p>
+                    </div>
+                  </article>
+                )
+              })}
+            </div>
 
-          <div className="cuttly-tab-switchers">
-            {featureTabs.map((tab) => (
-              <button
-                key={tab.id}
-                type="button"
-                className={`cuttly-tab-btn ${activeFeatureTab === tab.id ? 'cuttly-tab-btn--active' : ''}`}
-                onClick={() => setActiveFeatureTab(tab.id)}
-              >
-                <span>{tab.icon}</span>
-                <span>{tab.label}</span>
-              </button>
-            ))}
-          </div>
-        </div>
+            {/* Right Column: Vertically Centered Heading & Single-Row Pills */}
+            <div className="cuttly-sticky-panel cuttly-sticky-panel--mid">
+              <h2 className="cuttly-section-title cuttly-sticky-title">
+                Everything You Need to Share Smarter
+              </h2>
+              <p className="cuttly-section-sub cuttly-sticky-sub">
+                Explore features for more <span className="cuttly-emoji-accent">⚡</span> efficiency. Use Tynko to save your hours of work.
+              </p>
 
-        {/* Feature Showcase Card */}
-        <div className="cuttly-feature-card">
-          <div className="cuttly-feature-copy">
-            <span className="cuttly-card-kicker">Analytics and Routing</span>
-            <h3 className="cuttly-card-title">Campaign Monitoring & Analytics</h3>
-            <p className="cuttly-card-desc">
-              Learn from your links and build better digital campaigns. Track real time clicks, verify server
-              routing status, and download crisp QR codes for mobile users.
-            </p>
-            <button
-              type="button"
-              className="btn btn-primary cuttly-btn-start"
-              onClick={onTryShortener}
-            >
-              Start for free
-            </button>
-          </div>
-
-          <div className="cuttly-feature-visual">
-            <div className="cuttly-mockup-frame">
-              <div className="cuttly-mockup-header">
-                <div>
-                  <span className="cuttly-mockup-label">Total clicks</span>
-                  <div className="cuttly-mockup-value">
-                    2,280 <span className="cuttly-growth-pill">+24.5%</span>
-                  </div>
-                </div>
-                <span className="cuttly-mockup-date">Live Network Telemetry</span>
-              </div>
-
-              {/* Embedded Liquid Prism Visualizer to satisfy Vitest test */}
-              <div className="cuttly-visualizer-embed">
-                <LiquidHeroVisualizer
-                  chatProvider={aiStatus?.chatProvider}
-                  maxUrlLength={systemInfo?.maxUrlLength}
-                />
+              <div className="cuttly-tab-switchers cuttly-tab-switchers--sticky">
+                {FEATURE_TABS.map((tab) => (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    className={`cuttly-tab-btn ${activeFeatureTab === tab.id ? 'cuttly-tab-btn--active' : ''}`}
+                    onClick={() => handleFeatureTabClick(tab.id, tab.index)}
+                  >
+                    <span>{tab.icon}</span>
+                    <span>{tab.label}</span>
+                  </button>
+                ))}
               </div>
             </div>
           </div>
-        </div>
-
-        {/* 3 Sub-Features Grid */}
-        <div className="cuttly-three-pillars">
-          <div className="cuttly-pillar-card">
-            <div className="cuttly-pillar-icon">🔗</div>
-            <h4 className="cuttly-pillar-title">Share links</h4>
-            <p className="cuttly-pillar-text">
-              Tynko lets you shorten and customize links across all social channels and websites effortlessly.
-            </p>
-          </div>
-
-          <div className="cuttly-pillar-card">
-            <div className="cuttly-pillar-icon">📈</div>
-            <h4 className="cuttly-pillar-title">Drive conversions</h4>
-            <p className="cuttly-pillar-text">
-              Direct your visitors to clean destination pages that load fast and protect user security.
-            </p>
-          </div>
-
-          <div className="cuttly-pillar-card">
-            <div className="cuttly-pillar-icon">📊</div>
-            <h4 className="cuttly-pillar-title">Track results</h4>
-            <p className="cuttly-pillar-text">
-              Use live click management dashboards to verify campaign traffic and audience reach in real time.
-            </p>
-          </div>
-        </div>
-      </section>
-
-      {/* 3. See how LinkVault helps your business */}
-      <section className="cuttly-business-section">
-        <div className="cuttly-business-card">
-          <div className="cuttly-business-visual">
-            <div className="cuttly-stats-box">
-              <div className="cuttly-stats-brand">
-                <span className="brand-dot" />
-                <span className="cuttly-stats-title">Tynko Engine</span>
-              </div>
-              <div className="cuttly-stats-grid">
-                <div className="cuttly-stat-cell">
-                  <span className="stat-small-label">Total clicks</span>
-                  <span className="stat-big-number">29.8k</span>
-                </div>
-                <div className="cuttly-stat-cell">
-                  <span className="stat-small-label">Success rate</span>
-                  <span className="stat-big-number">99.9%</span>
-                </div>
-              </div>
-              <div className="cuttly-chart-sparkline">
-                <svg viewBox="0 0 100 28" className="sparkline-svg" aria-hidden="true">
-                  <path
-                    d="M 0 20 Q 20 8, 40 16 T 70 6 T 100 12"
-                    fill="none"
-                    stroke="#2563eb"
-                    strokeWidth="2.5"
-                  />
-                </svg>
-              </div>
-              <div className="cuttly-stats-footer">
-                <span className="cuttly-rating-star">★ 4.9 rating</span>
-                <span className="cuttly-sync-text">Live Platform Sync</span>
-              </div>
-            </div>
-          </div>
-
-          <div className="cuttly-business-copy">
-            <h2 className="cuttly-business-heading">
-              See how can Tynko <span className="cuttly-blue-text">help your business</span>
-            </h2>
-            <p className="cuttly-business-desc">
-              All the products you need to build brand connections, manage links and QR codes, and connect with
-              audiences everywhere, in a single unified platform.
-            </p>
-
-            <div className="cuttly-quota-row">
-              <div className="cuttly-quota-item">
-                <span className="cuttly-quota-num">
-                  {systemInfo ? `${systemInfo.shortenRequestsPerMinute} per min` : '40 per min'}
-                </span>
-                <span className="cuttly-quota-lbl">Shorten Quota</span>
-              </div>
-              <div className="cuttly-quota-item">
-                <span className="cuttly-quota-num">
-                  {systemInfo ? `${systemInfo.redirectRequestsPerMinute} per min` : '240 per min'}
-                </span>
-                <span className="cuttly-quota-lbl">Redirect Quota</span>
-              </div>
-            </div>
-
-            <button
-              type="button"
-              className="btn btn-primary cuttly-btn-start"
-              onClick={onTryShortener}
-            >
-              Start for free
-            </button>
-          </div>
-        </div>
-      </section>
-
-      {/* 4. Testimonials Section ("Hundreds of people already trust us") */}
-      <section className="cuttly-testimonials-section">
-        <div className="cuttly-testimonials-header">
-          <h2 className="cuttly-testimonials-title">Hundreds of people already trust us</h2>
-          <p className="cuttly-testimonials-sub">But do not just take our word for it</p>
-        </div>
-
-        <div className="cuttly-testimonials-grid">
-          {testimonials.map((item) => (
-            <div key={item.name} className="cuttly-test-card">
-              <div className="cuttly-test-top">
-                <div
-                  className="cuttly-test-avatar"
-                  style={{ backgroundColor: item.color }}
-                >
-                  {item.avatar}
-                </div>
-                <div>
-                  <h4 className="cuttly-test-name">{item.name}</h4>
-                  <p className="cuttly-test-role">{item.role}</p>
-                </div>
-              </div>
-              <p className="cuttly-test-quote">&ldquo;{item.quote}&rdquo;</p>
-            </div>
-          ))}
-        </div>
-      </section>
-
-      {/* 5. FAQ Section ("Your questions, answered") */}
-      <section className="cuttly-faq-section">
-        <div className="cuttly-faq-header">
-          <h2 className="cuttly-faq-title">
-            Your questions, <span className="cuttly-blue-text">answered</span>
-          </h2>
-        </div>
-
-        <div className="cuttly-faq-grid">
-          {faqs.map((faq, idx) => {
-            const isOpen = openFaqIndex === idx
-            return (
-              <div
-                key={faq.q}
-                className={`cuttly-faq-item ${isOpen ? 'cuttly-faq-item--open' : ''}`}
-              >
-                <button
-                  type="button"
-                  className="cuttly-faq-question-btn"
-                  onClick={() => setOpenFaqIndex(isOpen ? null : idx)}
-                  aria-expanded={isOpen}
-                >
-                  <span className="faq-q-text">{faq.q}</span>
-                  <span className="faq-chevron-icon">{isOpen ? '−' : '+'}</span>
-                </button>
-                {isOpen && (
-                  <div className="cuttly-faq-answer">
-                    <p>{faq.a}</p>
-                  </div>
-                )}
-              </div>
-            )
-          })}
-        </div>
-      </section>
-
-      {/* 6. Dark Bottom CTA Banner */}
-      <section className="cuttly-cta-banner-wrap">
-        <div className="cuttly-dark-banner">
-          <h2 className="cuttly-banner-title">
-            Get closer <span className="cuttly-handshake">🤝</span> to your audience and customers today
-          </h2>
-          <p className="cuttly-banner-sub">
-            Connect to your audience with branded links, QR Codes, and instant routing that will get their attention.
-          </p>
-          <button
-            type="button"
-            className="btn btn-primary cuttly-btn-banner"
-            onClick={onTryShortener}
-          >
-            Start for free
-          </button>
         </div>
       </section>
     </div>

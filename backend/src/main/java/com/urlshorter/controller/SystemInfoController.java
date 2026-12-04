@@ -22,22 +22,26 @@ public class SystemInfoController {
     private final long aiRequestsPerMinute;
     private final long shortenRequestsPerMinute;
     private final long redirectRequestsPerMinute;
+    private final String googleClientId;
 
     public SystemInfoController(
             AiLinkService aiLinkService,
             @Value("${spring.application.name:url-shorter-backend}") String applicationName,
             @Value("${app.rate-limit.ai-requests-per-minute:20}") long aiRequestsPerMinute,
             @Value("${app.rate-limit.shorten-requests-per-minute:40}") long shortenRequestsPerMinute,
-            @Value("${app.rate-limit.redirect-requests-per-minute:240}") long redirectRequestsPerMinute) {
+            @Value("${app.rate-limit.redirect-requests-per-minute:240}") long redirectRequestsPerMinute,
+            @Value("${app.security.google-client-id:}") String googleClientId) {
         this.aiLinkService = aiLinkService;
         this.applicationName = applicationName;
         this.aiRequestsPerMinute = aiRequestsPerMinute;
         this.shortenRequestsPerMinute = shortenRequestsPerMinute;
         this.redirectRequestsPerMinute = redirectRequestsPerMinute;
+        this.googleClientId = googleClientId == null ? "" : googleClientId.trim();
     }
 
     @GetMapping("/info")
     public SystemInfoResponse info() {
+        boolean googleEnabled = !googleClientId.isEmpty();
         return new SystemInfoResponse(
                 applicationName,
                 MAX_URL_LENGTH,
@@ -48,6 +52,8 @@ public class SystemInfoController {
                 aiRequestsPerMinute,
                 shortenRequestsPerMinute,
                 redirectRequestsPerMinute,
+                googleEnabled,
+                googleEnabled ? googleClientId : null,
                 aiLinkService.getStatus()
         );
     }

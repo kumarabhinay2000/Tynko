@@ -1,8 +1,8 @@
 import { useState, type SubmitEvent } from 'react'
-import QRCode from 'qrcode'
 import { fetchShortUrlDetails } from '../api/urlApi'
 import type { ShortUrlResponse } from '../types/url'
 import { CopyButton } from './CopyButton'
+import { QrCodeCard } from './QrCodeCard'
 
 export type LinkEditExpiryOption = 'keep' | 'never' | '1h' | '24h' | '7d' | '30d'
 
@@ -61,7 +61,6 @@ export function LinkCard({
   onRefreshed,
   isDeleting = false,
 }: LinkCardProps) {
-  const [qrDataUrl, setQrDataUrl] = useState<string | null>(null)
   const [showQr, setShowQr] = useState(false)
   const [showDetails, setShowDetails] = useState(false)
   const [detailData, setDetailData] = useState<ShortUrlResponse | null>(null)
@@ -92,22 +91,8 @@ export function LinkCard({
     }
   }
 
-  const handleToggleQr = async () => {
-    if (showQr) {
-      setShowQr(false)
-      return
-    }
-    try {
-      const dataUrl = await QRCode.toDataURL(item.shortUrl, {
-        width: 240,
-        margin: 2,
-        color: { dark: '#0f172a', light: '#f8fafc' },
-      })
-      setQrDataUrl(dataUrl)
-      setShowQr(true)
-    } catch {
-      setShowQr(false)
-    }
+  const handleToggleQr = () => {
+    setShowQr((prev) => !prev)
   }
 
   const handleSaveEdit = async (event: SubmitEvent<HTMLFormElement>) => {
@@ -236,19 +221,13 @@ export function LinkCard({
         <span>{formatTimestamp(item.createdAt)}</span>
       </div>
 
-      {showQr && qrDataUrl && (
-        <div className="qr-panel">
-          <img src={qrDataUrl} alt={`QR code for ${item.shortUrl}`} className="qr-image" />
-          <div className="qr-meta">
-            <span className="field-label">QR code for /{item.shortCode}</span>
-            <a
-              href={qrDataUrl}
-              download={`${item.shortCode}-qr.png`}
-              className="btn btn-secondary"
-            >
-              Download QR PNG
-            </a>
-          </div>
+      {showQr && (
+        <div style={{ marginTop: 14 }}>
+          <QrCodeCard
+            url={item.shortUrl}
+            shortCode={item.shortCode}
+            title={item.title || undefined}
+          />
         </div>
       )}
 

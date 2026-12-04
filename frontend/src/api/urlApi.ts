@@ -143,6 +143,34 @@ export async function resendRegistrationOtp(
   })
 }
 
+export async function requestPasswordResetOtp(
+  email: string,
+): Promise<OtpMessageResponse> {
+  return postJson<OtpMessageResponse>(`${AUTH_API_BASE}/forgot-password`, {
+    email,
+  })
+}
+
+export async function resetPasswordWithOtp(
+  email: string,
+  otp: string,
+  newPassword: string,
+): Promise<OtpMessageResponse> {
+  return postJson<OtpMessageResponse>(`${AUTH_API_BASE}/reset-password`, {
+    email,
+    otp,
+    newPassword,
+  })
+}
+
+export async function loginWithGoogle(idToken: string): Promise<AuthResponse> {
+  const result = await postJson<AuthResponse>(`${AUTH_API_BASE}/google`, {
+    idToken,
+  })
+  setStoredToken(result.token)
+  return result
+}
+
 export async function registerUser(
   username: string,
   email: string,

@@ -77,6 +77,8 @@ export interface SystemInfoResponse {
   aiRequestsPerMinute: number
   shortenRequestsPerMinute: number
   redirectRequestsPerMinute: number
+  googleAuthEnabled?: boolean
+  googleClientId?: string | null
   aiStatus: AiStatusResponse
 }
 

@@ -10,6 +10,8 @@ public record SystemInfoResponse(
         long aiRequestsPerMinute,
         long shortenRequestsPerMinute,
         long redirectRequestsPerMinute,
+        boolean googleAuthEnabled,
+        String googleClientId,
         AiStatusResponse aiStatus
 ) {
 }

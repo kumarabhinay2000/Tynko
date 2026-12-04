@@ -1,15 +1,19 @@
 package com.urlshorter.controller;
 
 import com.urlshorter.config.RequestIdFilter;
+import com.urlshorter.model.AppUser;
 import com.urlshorter.model.EmailOtpToken;
 import com.urlshorter.repository.AppUserRepository;
 import com.urlshorter.repository.EmailOtpTokenRepository;
+import com.urlshorter.service.GoogleTokenVerifier;
+import com.urlshorter.service.GoogleUserInfo;
 import com.urlshorter.service.WebPageScraperService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
@@ -20,11 +24,12 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.is;
 import static org.hamcrest.Matchers.notNullValue;
+import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-@SpringBootTest
+@SpringBootTest(properties = "app.security.google-client-id=test-google-client-id")
 class EmailOtpIntegrationTest {
 
     @Autowired
@@ -37,10 +42,16 @@ class EmailOtpIntegrationTest {
     private EmailOtpTokenRepository otpTokenRepository;
 
     @Autowired
+    private PasswordEncoder passwordEncoder;
+
+    @Autowired
     private RequestIdFilter requestIdFilter;
 
     @MockitoBean
     private WebPageScraperService scraperService;
+
+    @MockitoBean
+    private GoogleTokenVerifier googleTokenVerifier;
 
     private MockMvc mockMvc;
 
@@ -122,5 +133,84 @@ class EmailOtpIntegrationTest {
         // Verify user exists in repository and token was cleaned up
         assertThat(userRepository.existsByUsernameIgnoreCase("otpuser")).isTrue();
         assertThat(otpTokenRepository.findTopByEmailIgnoreCaseOrderByCreatedAtDesc("otpuser@example.com")).isEmpty();
+    }
+
+    @Test
+    void completeForgotPasswordResetLifecycle() throws Exception {
+        userRepository.save(new AppUser(
+                "resetuser",
+                "reset@example.com",
+                passwordEncoder.encode("OldPassword123!"),
+                "USER"));
+
+        mockMvc.perform(post("/api/auth/forgot-password")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                        {
+                            "email": "reset@example.com"
+                        }
+                        """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.email", is("reset@example.com")))
+                .andExpect(jsonPath("$.message", containsString("reset code has been sent")));
+
+        EmailOtpToken resetToken = otpTokenRepository
+                .findTopByEmailIgnoreCaseAndPurposeOrderByCreatedAtDesc("reset@example.com", "PASSWORD_RESET")
+                .orElseThrow();
+
+        mockMvc.perform(post("/api/auth/reset-password")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(String.format("""
+                        {
+                            "email": "reset@example.com",
+                            "otp": "%s",
+                            "newPassword": "NewPassword456!"
+                        }
+                        """, resetToken.getOtp())))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.message", containsString("Password reset successfully")));
+
+        mockMvc.perform(post("/api/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                        {
+                            "usernameOrEmail": "reset@example.com",
+                            "password": "OldPassword123!"
+                        }
+                        """))
+                .andExpect(status().isUnauthorized());
+
+        mockMvc.perform(post("/api/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                        {
+                            "usernameOrEmail": "reset@example.com",
+                            "password": "NewPassword456!"
+                        }
+                        """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.token", notNullValue()))
+                .andExpect(jsonPath("$.user.username", is("resetuser")));
+    }
+
+    @Test
+    void googleSignInProvisionsNewUserAndReusesExistingUser() throws Exception {
+        when(googleTokenVerifier.verify("valid-google-token", "test-google-client-id"))
+                .thenReturn(new GoogleUserInfo("sub-12345", "googleuser@example.com", "Google User", true));
+
+        mockMvc.perform(post("/api/auth/google")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                        {
+                            "idToken": "valid-google-token"
+                        }
+                        """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.token", notNullValue()))
+                .andExpect(jsonPath("$.user.email", is("googleuser@example.com")));
+
+        AppUser created = userRepository.findByGoogleSub("sub-12345").orElseThrow();
+        assertThat(created.getAuthProvider()).isEqualTo("GOOGLE");
+        assertThat(created.getUsername()).startsWith("google_user");
     }
 }

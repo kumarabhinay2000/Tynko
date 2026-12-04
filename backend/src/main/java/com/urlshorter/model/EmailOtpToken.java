@@ -29,6 +29,9 @@ public class EmailOtpToken {
     @Column(nullable = false, length = 16)
     private String otp;
 
+    @Column(nullable = false, length = 32)
+    private String purpose = "REGISTER";
+
     @Column(nullable = false)
     private Instant expiresAt;
 
@@ -39,11 +42,22 @@ public class EmailOtpToken {
     }
 
     public EmailOtpToken(String email, String username, String passwordHash, String otp, Instant expiresAt) {
+        this(email, username, passwordHash, otp, expiresAt, "REGISTER");
+    }
+
+    public EmailOtpToken(
+            String email,
+            String username,
+            String passwordHash,
+            String otp,
+            Instant expiresAt,
+            String purpose) {
         this.email = email;
         this.username = username;
         this.passwordHash = passwordHash;
         this.otp = otp;
         this.expiresAt = expiresAt;
+        this.purpose = purpose == null || purpose.isBlank() ? "REGISTER" : purpose;
     }
 
     @PrePersist
@@ -75,6 +89,14 @@ public class EmailOtpToken {
 
     public void setOtp(String otp) {
         this.otp = otp;
+    }
+
+    public String getPurpose() {
+        return purpose;
+    }
+
+    public void setPurpose(String purpose) {
+        this.purpose = purpose;
     }
 
     public Instant getExpiresAt() {

@@ -1,5 +1,11 @@
 import { useEffect, useMemo, useState } from 'react'
-import QRCode from 'qrcode'
+import {
+  QR_COLOR_PRESETS,
+  generateBrandedQrSvg,
+  renderSvgToPngDataUrl,
+  svgToDataUri,
+  triggerFileDownload,
+} from '../utils/qrStudio'
 
 interface QrCodeCardProps {
   url: string
@@ -14,7 +20,12 @@ export function QrCodeCard({ url, title, shortCode }: QrCodeCardProps) {
   const [useLanIp, setUseLanIp] = useState(isLoopback)
   const [customIp, setCustomIp] = useState(detectedLanIp)
   const [isEditingIp, setIsEditingIp] = useState(false)
-  const [dataUrl, setDataUrl] = useState<string | null>(null)
+
+  const [fgColor, setFgColor] = useState('#0f172a')
+  const [bgColor, setBgColor] = useState('#ffffff')
+  const [includeLogo, setIncludeLogo] = useState(true)
+  const [svgMarkup, setSvgMarkup] = useState<string | null>(null)
+  const [isExportingPng, setIsExportingPng] = useState(false)
   const [hasCopied, setHasCopied] = useState(false)
 
   const effectiveUrl = useMemo(() => {
@@ -24,66 +35,133 @@ export function QrCodeCard({ url, title, shortCode }: QrCodeCardProps) {
     return url
   }, [url, isLoopback, useLanIp, customIp])
 
+  const previewUri = useMemo(
+    () => (svgMarkup ? svgToDataUri(svgMarkup) : null),
+    [svgMarkup],
+  )
+
   useEffect(() => {
     let active = true
-    QRCode.toDataURL(effectiveUrl, {
-      width: 260,
-      margin: 2,
-      color: {
-        dark: '#0f172a',
-        light: '#ffffff',
-      },
-      errorCorrectionLevel: 'M',
-    })
-      .then((generatedUrl) => {
+    generateBrandedQrSvg(effectiveUrl, { fgColor, bgColor, includeLogo })
+      .then((svg) => {
         if (active) {
-          setDataUrl(generatedUrl)
+          setSvgMarkup(svg)
         }
       })
       .catch(() => {
         if (active) {
-          setDataUrl(null)
+          setSvgMarkup(null)
         }
       })
 
     return () => {
       active = false
     }
-  }, [effectiveUrl])
+  }, [effectiveUrl, fgColor, bgColor, includeLogo])
 
-  const handleDownload = () => {
-    if (!dataUrl) return
-    const link = document.createElement('a')
-    link.href = dataUrl
-    link.download = `qr-${shortCode || 'link'}.png`
-    document.body.appendChild(link)
-    link.click()
-    document.body.removeChild(link)
+  const handleDownloadPng = async () => {
+    if (!svgMarkup) return
+    setIsExportingPng(true)
+    try {
+      const pngUrl = await renderSvgToPngDataUrl(svgMarkup, effectiveUrl, {
+        fgColor,
+        bgColor,
+        includeLogo,
+      })
+      triggerFileDownload(pngUrl, `tynko-qr-${shortCode || 'link'}.png`)
+    } finally {
+      setIsExportingPng(false)
+    }
+  }
+
+  const handleDownloadSvg = () => {
+    if (!svgMarkup) return
+    const blob = new Blob([svgMarkup], { type: 'image/svg+xml;charset=utf-8' })
+    const blobUrl = URL.createObjectURL(blob)
+    triggerFileDownload(blobUrl, `tynko-qr-${shortCode || 'link'}.svg`)
+    window.setTimeout(() => URL.revokeObjectURL(blobUrl), 1000)
   }
 
   const handleCopy = async () => {
     try {
       await navigator.clipboard.writeText(effectiveUrl)
       setHasCopied(true)
-      setTimeout(() => setHasCopied(false), 2000)
+      window.setTimeout(() => setHasCopied(false), 2000)
     } catch {
-      // Fallback
+      // Fallback ignored if clipboard blocked
     }
   }
 
   return (
-    <div className="qr-liquid-card">
+    <div className="qr-liquid-card qr-studio-card">
       <div className="qr-card-header">
-        <div className="qr-badge">Instant QR Code</div>
-        <span className="qr-meta">Scan to open on mobile</span>
+        <div className="qr-badge">Branded QR Studio</div>
+        <span className="qr-meta">High-res SVG & PNG</span>
       </div>
 
-      <div className="qr-preview-frame">
-        {dataUrl ? (
-          <img src={dataUrl} alt={`QR Code for ${effectiveUrl}`} className="qr-image" />
+      <div className="qr-preview-frame" style={{ background: bgColor }}>
+        {previewUri ? (
+          <img src={previewUri} alt={`QR Code for ${effectiveUrl}`} className="qr-image" />
         ) : (
           <div className="qr-skeleton" aria-label="Loading QR code" />
         )}
+      </div>
+
+      {/* Custom Branding Studio Controls */}
+      <div className="qr-studio-controls">
+        <div className="qr-studio-section">
+          <span className="qr-studio-label">Color Theme</span>
+          <div className="qr-preset-row" role="group" aria-label="QR color presets">
+            {QR_COLOR_PRESETS.map((preset) => {
+              const isSelected = fgColor === preset.fgColor && bgColor === preset.bgColor
+              return (
+                <button
+                  key={preset.id}
+                  type="button"
+                  title={preset.label}
+                  aria-label={`${preset.label} theme`}
+                  className={`qr-preset-swatch ${isSelected ? 'qr-preset-swatch--active' : ''}`}
+                  style={{
+                    background: `linear-gradient(135deg, ${preset.fgColor} 55%, ${preset.bgColor} 55%)`,
+                  }}
+                  onClick={() => {
+                    setFgColor(preset.fgColor)
+                    setBgColor(preset.bgColor)
+                  }}
+                />
+              )
+            })}
+          </div>
+        </div>
+
+        <div className="qr-color-pickers-row">
+          <label className="qr-color-picker-item">
+            <span>Dots</span>
+            <input
+              type="color"
+              aria-label="QR dots color"
+              value={fgColor}
+              onChange={(event) => setFgColor(event.target.value)}
+            />
+          </label>
+          <label className="qr-color-picker-item">
+            <span>Background</span>
+            <input
+              type="color"
+              aria-label="QR background color"
+              value={bgColor}
+              onChange={(event) => setBgColor(event.target.value)}
+            />
+          </label>
+          <label className="qr-logo-toggle-chip">
+            <input
+              type="checkbox"
+              checked={includeLogo}
+              onChange={(event) => setIncludeLogo(event.target.checked)}
+            />
+            <span>Tynko Logo</span>
+          </label>
+        </div>
       </div>
 
       {isLoopback && (
@@ -139,20 +217,24 @@ export function QrCodeCard({ url, title, shortCode }: QrCodeCardProps) {
         <button
           type="button"
           className="btn btn-primary btn-sm"
-          onClick={handleDownload}
-          disabled={!dataUrl}
+          onClick={() => void handleDownloadPng()}
+          disabled={!svgMarkup || isExportingPng}
         >
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
-            <path strokeLinecap="round" strokeLinejoin="round" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2" />
-            <path strokeLinecap="round" strokeLinejoin="round" d="M7 10l5 5 5-5" />
-            <path strokeLinecap="round" strokeLinejoin="round" d="M12 15V3" />
-          </svg>
-          Download QR
+          {isExportingPng ? 'Exporting...' : 'Download PNG'}
         </button>
 
         <button
           type="button"
           className="btn btn-secondary btn-sm"
+          onClick={handleDownloadSvg}
+          disabled={!svgMarkup}
+        >
+          Download SVG
+        </button>
+
+        <button
+          type="button"
+          className="btn btn-ghost btn-sm"
           onClick={() => void handleCopy()}
         >
           {hasCopied ? 'Copied' : 'Copy Link'}

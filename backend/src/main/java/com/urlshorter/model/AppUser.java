@@ -29,6 +29,12 @@ public class AppUser {
     @Column(nullable = false, length = 32)
     private String role;
 
+    @Column(nullable = false, length = 32)
+    private String authProvider = "LOCAL";
+
+    @Column(unique = true, length = 128)
+    private String googleSub;
+
     @Column(nullable = false, updatable = false)
     private Instant createdAt;
 
@@ -36,10 +42,22 @@ public class AppUser {
     }
 
     public AppUser(String username, String email, String passwordHash, String role) {
+        this(username, email, passwordHash, role, "LOCAL", null);
+    }
+
+    public AppUser(
+            String username,
+            String email,
+            String passwordHash,
+            String role,
+            String authProvider,
+            String googleSub) {
         this.username = username;
         this.email = email;
         this.passwordHash = passwordHash;
         this.role = role;
+        this.authProvider = authProvider == null || authProvider.isBlank() ? "LOCAL" : authProvider;
+        this.googleSub = googleSub;
     }
 
     @PrePersist
@@ -65,8 +83,28 @@ public class AppUser {
         return passwordHash;
     }
 
+    public void setPasswordHash(String passwordHash) {
+        this.passwordHash = passwordHash;
+    }
+
     public String getRole() {
         return role;
+    }
+
+    public String getAuthProvider() {
+        return authProvider;
+    }
+
+    public void setAuthProvider(String authProvider) {
+        this.authProvider = authProvider;
+    }
+
+    public String getGoogleSub() {
+        return googleSub;
+    }
+
+    public void setGoogleSub(String googleSub) {
+        this.googleSub = googleSub;
     }
 
     public Instant getCreatedAt() {

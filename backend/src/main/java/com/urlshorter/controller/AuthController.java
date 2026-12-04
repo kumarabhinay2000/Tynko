@@ -3,10 +3,13 @@ package com.urlshorter.controller;
 import com.urlshorter.dto.AuthLoginRequest;
 import com.urlshorter.dto.AuthRegisterRequest;
 import com.urlshorter.dto.AuthResponse;
+import com.urlshorter.dto.ForgotPasswordRequest;
+import com.urlshorter.dto.GoogleAuthRequest;
 import com.urlshorter.dto.OtpMessageResponse;
 import com.urlshorter.dto.OtpResendRequest;
 import com.urlshorter.dto.OtpSendRequest;
 import com.urlshorter.dto.OtpVerifyRequest;
+import com.urlshorter.dto.ResetPasswordRequest;
 import com.urlshorter.dto.UserProfileResponse;
 import com.urlshorter.model.AppUser;
 import com.urlshorter.service.AuthService;
@@ -57,6 +60,21 @@ public class AuthController {
     @PostMapping("/login")
     public AuthResponse login(@Valid @RequestBody AuthLoginRequest request) {
         return authService.login(request);
+    }
+
+    @PostMapping("/google")
+    public AuthResponse googleLogin(@Valid @RequestBody GoogleAuthRequest request) {
+        return authService.loginWithGoogle(request);
+    }
+
+    @PostMapping("/forgot-password")
+    public ResponseEntity<OtpMessageResponse> forgotPassword(@Valid @RequestBody ForgotPasswordRequest request) {
+        return ResponseEntity.ok(authService.requestPasswordResetOtp(request));
+    }
+
+    @PostMapping("/reset-password")
+    public ResponseEntity<OtpMessageResponse> resetPassword(@Valid @RequestBody ResetPasswordRequest request) {
+        return ResponseEntity.ok(authService.resetPasswordWithOtp(request));
     }
 
     @PostMapping("/logout")

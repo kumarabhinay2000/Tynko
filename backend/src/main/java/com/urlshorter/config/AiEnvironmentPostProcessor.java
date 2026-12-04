@@ -117,6 +117,11 @@ public class AiEnvironmentPostProcessor implements EnvironmentPostProcessor, Ord
         boolean isGoogleEmbedding = "google-genai".equalsIgnoreCase(embeddingProvider);
         boolean isOpenAiEmbedding = "openai".equalsIgnoreCase(embeddingProvider);
         boolean isOllamaEmbedding = "ollama".equalsIgnoreCase(embeddingProvider);
+        boolean isLocalEmbedding = "local".equalsIgnoreCase(embeddingProvider);
+
+        if (isLocalEmbedding) {
+            overrides.put("app.ai.local-vector.enabled", "true");
+        }
 
         if (!isGoogleEmbedding) {
             excludes.add(GOOGLE_EMBEDDING_CONN);
@@ -132,6 +137,7 @@ public class AiEnvironmentPostProcessor implements EnvironmentPostProcessor, Ord
             excludes.add(OLLAMA_API);
         }
         if ("none".equalsIgnoreCase(embeddingProvider)
+                || isLocalEmbedding
                 || (!isGoogleEmbedding && !isOpenAiEmbedding && !isOllamaEmbedding)) {
             excludes.add(PGVECTOR_AUTO_CONFIG);
         }

@@ -3,6 +3,7 @@ package com.urlshorter.service;
 import com.urlshorter.exception.ShortUrlNotFoundException;
 import com.urlshorter.model.ShortUrl;
 import com.urlshorter.repository.ShortUrlRepository;
+import java.io.Serializable;
 import java.time.Instant;
 import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.cache.annotation.Cacheable;
@@ -21,7 +22,7 @@ public class RedirectCacheService {
         this.repository = repository;
     }
 
-    public record CachedRedirect(String originalUrl, Instant expiresAt) {
+    public record CachedRedirect(String originalUrl, Instant expiresAt) implements Serializable {
     }
 
     @Cacheable(cacheNames = "urlRedirects", key = "#shortCode")

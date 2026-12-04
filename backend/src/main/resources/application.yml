@@ -33,11 +33,17 @@ spring:
     hibernate:
       ddl-auto: validate
     open-in-view: false
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+      password: ${REDIS_PASSWORD:}
+      timeout: ${REDIS_TIMEOUT:1500ms}
   ai:
     model:
       chat: ${AI_PROVIDER:groq}
       embedding:
-        text: ${AI_EMBEDDING_PROVIDER:none}
+        text: ${AI_EMBEDDING_PROVIDER:local}
     # =========================================================================
     # Google Gemini (GenAI) - Disconnected / commented out for now
     # Kept in comments without removing code as requested
@@ -110,22 +116,28 @@ springdoc:
     path: /swagger-ui.html
 
 app:
-  base-url: ""
+  base-url: ${APP_BASE_URL:}
   cors:
-    allowed-origins: http://localhost:5173,http://127.0.0.1:5173,http://192.168.1.37:5173
+    allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:5173,http://127.0.0.1:5173,http://192.168.1.37:5173}
+  redis:
+    enabled: ${REDIS_ENABLED:true}
   security:
     jwt-secret: ${JWT_SECRET:urlshorter-local-dev-jwt-signing-secret-key-2026-change-in-prod}
     jwt-expiration-ms: 86400000
+    google-client-id: ${GOOGLE_CLIENT_ID:}
   otp:
     expiration-minutes: ${OTP_EXPIRATION_MINUTES:10}
   ai:
     async-indexing: true
+    local-vector:
+      enabled: false
     rag:
-      similarity-threshold: 0.35
+      similarity-threshold: 0.25
   cleanup:
     expired-cron: "0 */30 * * * *"
   rate-limit:
     enabled: true
-    ai-requests-per-minute: 20
-    shorten-requests-per-minute: 40
-    redirect-requests-per-minute: 240
+    ai-requests-per-minute: ${RATE_LIMIT_AI_PER_MINUTE:20}
+    shorten-requests-per-minute: ${RATE_LIMIT_SHORTEN_PER_MINUTE:40}
+    redirect-requests-per-minute: ${RATE_LIMIT_REDIRECT_PER_MINUTE:240}
+    auth-requests-per-minute: ${RATE_LIMIT_AUTH_PER_MINUTE:10}

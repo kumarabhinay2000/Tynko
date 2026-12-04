@@ -45,11 +45,11 @@ export function AuditPanel({ refreshSignal }: AuditPanelProps) {
     setError(null)
     try {
       const data = await fetchAuditLogs(targetPage, 10, eventFilter)
-      setLogs(data.content)
-      setAvailableEventTypes(data.availableEventTypes)
-      setPage(data.page)
-      setTotalPages(data.totalPages)
-      setTotalElements(data.totalElements)
+      setLogs(data.content ?? [])
+      setAvailableEventTypes(data.availableEventTypes ?? [])
+      setPage(data.page ?? 0)
+      setTotalPages(data.totalPages ?? 0)
+      setTotalElements(data.totalElements ?? 0)
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to load audit log history.')
     } finally {

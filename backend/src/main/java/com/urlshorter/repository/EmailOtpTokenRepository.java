@@ -11,7 +11,11 @@ public interface EmailOtpTokenRepository extends JpaRepository<EmailOtpToken, Lo
 
     Optional<EmailOtpToken> findTopByEmailIgnoreCaseOrderByCreatedAtDesc(String email);
 
+    Optional<EmailOtpToken> findTopByEmailIgnoreCaseAndPurposeOrderByCreatedAtDesc(String email, String purpose);
+
     void deleteByEmailIgnoreCase(String email);
+
+    void deleteByEmailIgnoreCaseAndPurpose(String email, String purpose);
 
     void deleteByExpiresAtBefore(Instant now);
 }

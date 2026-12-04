@@ -1,6 +1,5 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type SubmitEvent } from 'react'
+import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState, type SubmitEvent } from 'react'
 import {
-  analyzeUrl,
   clearStoredToken,
   createShortUrl,
   deleteShortUrl,
@@ -21,42 +20,38 @@ import { LinkCard, type LinkUpdatePayload } from './components/LinkCard'
 import { QrCodeCard } from './components/QrCodeCard'
 import { RagSearchPanel } from './components/RagSearchPanel'
 import { ThemeToggle } from './components/ThemeToggle'
-import { useReveal } from './hooks/useReveal'
 import { useTheme } from './hooks/useTheme'
 import type {
-  LinkAnalysisResponse,
   ShortUrlResponse,
   SystemInfoResponse,
   UserProfile,
 } from './types/url'
 import './App.css'
 
-type WorkspaceTab = 'recent' | 'rag' | 'chat' | 'audit'
-type ExpiryOption = 'never' | '1h' | '24h' | '7d' | '30d'
+const ProfileDropdown = lazy(() =>
+  import('./components/ProfileDropdown').then((module) => ({
+    default: module.ProfileDropdown,
+  })),
+)
+
+type ProfileTab = 'recent' | 'rag' | 'chat'
 
 const PAGE_SIZE = 10
-
-function computeExpiresAt(option: ExpiryOption): string | null {
-  const hoursMap: Record<Exclude<ExpiryOption, 'never'>, number> = {
-    '1h': 1,
-    '24h': 24,
-    '7d': 24 * 7,
-    '30d': 24 * 30,
-  }
-  if (option === 'never') {
-    return null
-  }
-  return new Date(Date.now() + hoursMap[option] * 60 * 60 * 1000).toISOString()
-}
 
 export function App() {
   const { theme, toggleTheme } = useTheme()
   const [user, setUser] = useState<UserProfile | null>(null)
-  const [currentView, setCurrentView] = useState<'home' | 'auth'>(() => {
+  const [currentView, setCurrentView] = useState<'home' | 'auth' | 'profile' | 'settings'>(() => {
     if (typeof window !== 'undefined') {
       const hash = window.location.hash.toLowerCase()
       if (hash === '#login' || hash === '#register' || hash === '#auth') {
         return 'auth'
+      }
+      if ((hash === '#profile' || hash === '#workspace') && getStoredToken()) {
+        return 'profile'
+      }
+      if (hash === '#settings' && getStoredToken()) {
+        return 'settings'
       }
     }
     return 'home'
@@ -65,14 +60,15 @@ export function App() {
   const [authNotice, setAuthNotice] = useState<string | null>(null)
   const [isCheckingAuth, setIsCheckingAuth] = useState(() => Boolean(getStoredToken()))
 
+  const [isProfileMenuOpen, setIsProfileMenuOpen] = useState(false)
+  const profileMenuRef = useRef<HTMLDivElement | null>(null)
+  const closeMenuTimerRef = useRef<number | null>(null)
+
   const [systemInfo, setSystemInfo] = useState<SystemInfoResponse | null>(null)
 
   const [urlInput, setUrlInput] = useState('')
-  const [customSlug, setCustomSlug] = useState('')
-  const [expiryOption, setExpiryOption] = useState<ExpiryOption>('never')
-  const [enrichWithAi, setEnrichWithAi] = useState(true)
   const [latestResult, setLatestResult] = useState<ShortUrlResponse | null>(null)
-  const [analysis, setAnalysis] = useState<LinkAnalysisResponse | null>(null)
+  const [showQr, setShowQr] = useState(false)
 
   const [recentUrls, setRecentUrls] = useState<ShortUrlResponse[]>([])
   const [searchInput, setSearchInput] = useState('')
@@ -83,16 +79,13 @@ export function App() {
   const [totalPages, setTotalPages] = useState(0)
   const [totalElements, setTotalElements] = useState(0)
 
-  const [activeTab, setActiveTab] = useState<WorkspaceTab>('recent')
+  const [activeTab, setActiveTab] = useState<ProfileTab>('recent')
   const [auditRefresh, setAuditRefresh] = useState(0)
   const [isLoadingList, setIsLoadingList] = useState(false)
   const [isSubmitting, setIsSubmitting] = useState(false)
-  const [isAnalyzing, setIsAnalyzing] = useState(false)
   const [isLoggingOut, setIsLoggingOut] = useState(false)
   const [deletingCode, setDeletingCode] = useState<string | null>(null)
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
-
-  const workspaceReveal = useReveal<HTMLElement>()
 
   const loadPage = useCallback(async (targetPage: number, queryOverride?: string) => {
     const activeQuery = queryOverride !== undefined ? queryOverride : queryRef.current
@@ -163,9 +156,22 @@ export function App() {
         setCurrentView('auth')
       } else if (hash === '#auth') {
         setCurrentView('auth')
+      } else if (hash === '#profile' || hash === '#workspace') {
+        if (getStoredToken()) {
+          setCurrentView('profile')
+          window.scrollTo({ top: 0, behavior: 'smooth' })
+        } else {
+          setCurrentView('home')
+        }
+      } else if (hash === '#settings') {
+        if (getStoredToken()) {
+          setCurrentView('settings')
+          window.scrollTo({ top: 0, behavior: 'smooth' })
+        } else {
+          setCurrentView('home')
+        }
       } else if (
         hash === '#overview' ||
-        hash === '#workspace' ||
         hash === '#capabilities' ||
         hash === ''
       ) {
@@ -233,7 +239,10 @@ export function App() {
       if (
         window.location.hash === '#login' ||
         window.location.hash === '#register' ||
-        window.location.hash === '#auth'
+        window.location.hash === '#auth' ||
+        window.location.hash === '#profile' ||
+        window.location.hash === '#workspace' ||
+        window.location.hash === '#settings'
       ) {
         window.history.replaceState(null, '', window.location.pathname)
       }
@@ -241,51 +250,92 @@ export function App() {
     }
   }
 
+  const navigateToProfile = () => {
+    if (!user) {
+      navigateToAuth('login')
+      return
+    }
+    setActiveTab('recent')
+    setCurrentView('profile')
+    if (typeof window !== 'undefined') {
+      window.location.hash = '#profile'
+      window.scrollTo({ top: 0, behavior: 'smooth' })
+    }
+  }
+
+  const navigateToSettings = () => {
+    if (!user) {
+      navigateToAuth('login')
+      return
+    }
+    setCurrentView('settings')
+    if (typeof window !== 'undefined') {
+      window.location.hash = '#settings'
+      window.scrollTo({ top: 0, behavior: 'smooth' })
+    }
+  }
+
+  const openProfileMenu = () => {
+    if (closeMenuTimerRef.current !== null) {
+      window.clearTimeout(closeMenuTimerRef.current)
+      closeMenuTimerRef.current = null
+    }
+    setIsProfileMenuOpen(true)
+  }
+
+  const scheduleCloseProfileMenu = () => {
+    if (closeMenuTimerRef.current !== null) {
+      window.clearTimeout(closeMenuTimerRef.current)
+    }
+    closeMenuTimerRef.current = window.setTimeout(() => {
+      setIsProfileMenuOpen(false)
+    }, 160)
+  }
+
+  useEffect(() => {
+    if (!isProfileMenuOpen) {
+      return
+    }
+
+    const handleOutsideClick = (event: MouseEvent) => {
+      if (profileMenuRef.current && !profileMenuRef.current.contains(event.target as Node)) {
+        setIsProfileMenuOpen(false)
+      }
+    }
+
+    const handleEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setIsProfileMenuOpen(false)
+      }
+    }
+
+    document.addEventListener('mousedown', handleOutsideClick)
+    document.addEventListener('keydown', handleEscape)
+    return () => {
+      document.removeEventListener('mousedown', handleOutsideClick)
+      document.removeEventListener('keydown', handleEscape)
+    }
+  }, [isProfileMenuOpen])
+
   const handleLogout = async () => {
     setIsLoggingOut(true)
     await logoutUser()
     setUser(null)
+    setCurrentView('home')
+    if (typeof window !== 'undefined') {
+      window.history.replaceState(null, '', window.location.pathname)
+    }
     setRecentUrls([])
     setSearchInput('')
     setAppliedQuery('')
     queryRef.current = ''
     setLatestResult(null)
-    setAnalysis(null)
+    setShowQr(false)
     setTotalElements(0)
     setTotalPages(0)
     setErrorMessage(null)
     setAuthNotice('Signed out cleanly and revoked active session token.')
     setIsLoggingOut(false)
-  }
-
-  const handleAnalyze = async () => {
-    if (!user) {
-      navigateToAuth('login', 'Sign in to preview link safety and suggested custom slugs.')
-      return
-    }
-    const trimmed = urlInput.trim()
-    if (!trimmed) {
-      setErrorMessage('Enter a valid URL first to inspect AI link suggestions.')
-      return
-    }
-
-    setErrorMessage(null)
-    setIsAnalyzing(true)
-    try {
-      const result = await analyzeUrl(trimmed)
-      setAnalysis(result)
-      if (!customSlug.trim() && result.suggestedSlugs.length > 0) {
-        setCustomSlug(result.suggestedSlugs[0])
-      }
-      setAuditRefresh((n) => n + 1)
-    } catch (error) {
-      if (!getStoredToken()) {
-        setUser(null)
-      }
-      setErrorMessage(error instanceof Error ? error.message : 'Unable to analyze this URL.')
-    } finally {
-      setIsAnalyzing(false)
-    }
   }
 
   const handleSubmit = async (event: SubmitEvent<HTMLFormElement>) => {
@@ -305,13 +355,10 @@ export function App() {
     setIsSubmitting(true)
 
     try {
-      const expiresAt = computeExpiresAt(expiryOption)
-      const created = await createShortUrl(trimmed, customSlug, enrichWithAi, expiresAt)
+      const created = await createShortUrl(trimmed, '', true, null)
       setLatestResult(created)
+      setShowQr(false)
       setUrlInput('')
-      setCustomSlug('')
-      setExpiryOption('never')
-      setAnalysis(null)
       setAuditRefresh((n) => n + 1)
       await loadPage(0)
 
@@ -378,7 +425,6 @@ export function App() {
   }
 
   const aiStatus = systemInfo?.aiStatus ?? null
-  const currentHost = typeof window !== 'undefined' ? window.location.origin : ''
 
   if (currentView === 'auth' && !user) {
     return (
@@ -430,7 +476,7 @@ export function App() {
                 setUser(profile)
                 setCurrentView('home')
                 if (typeof window !== 'undefined') {
-                  window.history.replaceState(null, '', window.location.pathname + '#workspace')
+                  window.history.replaceState(null, '', window.location.pathname)
                 }
                 setAuditRefresh((n) => n + 1)
               }}
@@ -453,318 +499,98 @@ export function App() {
 
       <header className="site-header">
         <div className="inner-wrap header-inner">
-          <a href="#overview" className="brand-link">
+          <button
+            type="button"
+            className="brand-link brand-btn"
+            onClick={navigateToHome}
+          >
             <span className="brand-mark tynko-brand-mark">
               <img src="/tynko-icon.svg" alt="Tynko" className="tynko-nav-icon" width="28" height="28" />
             </span>
             <span className="brand-name-bold">Tynko</span>
-          </a>
+          </button>
 
           <div className="header-actions">
             <ThemeToggle theme={theme} onToggle={toggleTheme} />
-            {isCheckingAuth ? (
-              <span className="skeleton-line" aria-hidden="true" />
-            ) : user ? (
-              <>
-                <span className="user-badge">@{user.username}</span>
-                <button
-                  type="button"
-                  className="btn btn-ghost"
-                  onClick={() => void handleLogout()}
-                  disabled={isLoggingOut}
-                >
-                  {isLoggingOut ? 'Signing out...' : 'Log Out'}
-                </button>
-              </>
-            ) : (
+            <div
+              className="profile-menu-wrap"
+              ref={profileMenuRef}
+              onMouseEnter={openProfileMenu}
+              onMouseLeave={scheduleCloseProfileMenu}
+            >
               <button
                 type="button"
-                className="btn btn-primary"
-                onClick={() => navigateToAuth('login')}
+                className={`profile-icon-btn ${user ? 'profile-icon-btn--signed-in' : ''} ${isProfileMenuOpen ? 'profile-icon-btn--open' : ''}`}
+                onClick={() => setIsProfileMenuOpen((prev) => !prev)}
+                aria-label="Profile menu"
+                aria-haspopup="menu"
+                aria-expanded={isProfileMenuOpen}
+                title={user ? `@${user.username}` : 'Account menu'}
+                disabled={isCheckingAuth}
               >
-                Sign In
+                {user ? (
+                  <span className="profile-avatar-initials" aria-hidden="true">
+                    {user.username.slice(0, 1).toUpperCase()}
+                  </span>
+                ) : (
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
+                  </svg>
+                )}
               </button>
-            )}
+
+              {isProfileMenuOpen && (
+                <Suspense
+                  fallback={
+                    <div className="profile-dropdown-panel profile-dropdown-loading" role="status">
+                      Loading menu...
+                    </div>
+                  }
+                >
+                  <ProfileDropdown
+                    user={user}
+                    isLoggingOut={isLoggingOut}
+                    onOpenProfile={navigateToProfile}
+                    onOpenSettings={navigateToSettings}
+                    onLogin={() => navigateToAuth('login')}
+                    onLogout={() => void handleLogout()}
+                    onClose={() => setIsProfileMenuOpen(false)}
+                  />
+                </Suspense>
+              )}
+            </div>
           </div>
         </div>
       </header>
 
-      <main>
-        <section id="overview" className="hero-section cuttly-hero-section">
-          <div className="cuttly-hero-glow" aria-hidden="true" />
-
-          <div className="inner-wrap hero-centered-wrap cuttly-hero-wrap">
-            <div className="hero-copy hero-copy--centered">
-              <h1 className="hero-title cuttly-hero-title">
-                Make every connection count
-              </h1>
-
-              <p className="hero-subtitle cuttly-hero-subtitle">
-                Create short links, QR Codes, share them anywhere. Track what is working,
-                and what is not. All inside the Tynko Connection Platform.
-              </p>
-
-              <div className="cuttly-hero-card-container">
-                <div className="cuttly-hero-card">
-                  {/* Top Segmented Tabs inside the Card */}
-                  <div className="cuttly-card-tabs" role="tablist">
-                    <button
-                      type="button"
-                      className="cuttly-card-tab cuttly-card-tab--active"
-                      role="tab"
-                      aria-selected="true"
-                    >
-                      <span className="tab-icon">🔗</span>
-                      <span className="tab-title">Shorten a URL</span>
-                    </button>
-                    <button
-                      type="button"
-                      className="cuttly-card-tab"
-                      role="tab"
-                      aria-selected="false"
-                      onClick={() => {
-                        const el = document.getElementById('guest-url-input')
-                        el?.focus()
-                      }}
-                    >
-                      <span className="tab-icon">▦</span>
-                      <span className="tab-title">QR code</span>
-                    </button>
-                    <button
-                      type="button"
-                      className="cuttly-card-tab"
-                      role="tab"
-                      aria-selected="false"
-                      onClick={() => {
-                        const el = document.getElementById('guest-slug-input')
-                        el?.focus()
-                      }}
-                    >
-                      <span className="tab-icon">📱</span>
-                      <span className="tab-title">Link in bio</span>
-                    </button>
-                  </div>
-
-                  <form className="cuttly-card-form" onSubmit={handleSubmit} noValidate>
-                    {/* Field 1: Paste a long URL */}
-                    <div className="cuttly-field-group">
-                      <label className="cuttly-field-label" htmlFor="guest-url-input">
-                        Paste a long URL
-                      </label>
-                      <input
-                        id="guest-url-input"
-                        type="url"
-                        className="cuttly-text-input"
-                        placeholder="Example: https://super-long-link.com/shorten-it"
-                        maxLength={systemInfo?.maxUrlLength}
-                        value={urlInput}
-                        onChange={(event) => {
-                          setUrlInput(event.target.value)
-                          if (errorMessage) setErrorMessage(null)
-                        }}
-                      />
-                    </div>
-
-                    {/* Field 2: Domain and Alias Row */}
-                    <div className="cuttly-dual-row">
-                      <div className="cuttly-field-group cuttly-domain-cell">
-                        <label className="cuttly-field-label" htmlFor="cuttly-domain-display">
-                          Domain
-                        </label>
-                        <div className="cuttly-domain-box" id="cuttly-domain-display">
-                          <span className="cuttly-domain-text">tynko.link</span>
-                          <span className="cuttly-lock-icon" aria-hidden="true">🔒</span>
-                        </div>
-                      </div>
-
-                      <div className="cuttly-field-group cuttly-alias-cell">
-                        <label className="cuttly-field-label" htmlFor="guest-slug-input">
-                          Enter alias/slug
-                        </label>
-                        <div className="cuttly-slug-box">
-                          <span className="cuttly-slash-prefix">/</span>
-                          <input
-                            id="guest-slug-input"
-                            type="text"
-                            className="cuttly-slug-input"
-                            placeholder="example-favourite-link"
-                            maxLength={systemInfo?.slugMaxLength}
-                            value={customSlug}
-                            onChange={(event) => setCustomSlug(event.target.value)}
-                          />
-                        </div>
-                      </div>
-                    </div>
-
-                    {/* Expiration duration & legal disclaimer */}
-                    <div className="cuttly-options-row">
-                      <div className="cuttly-expiry-wrap">
-                        <label className="cuttly-field-label" htmlFor="guest-expiry-select">
-                          Expiration duration
-                        </label>
-                        <select
-                          id="guest-expiry-select"
-                          className="cuttly-select"
-                          value={expiryOption}
-                          onChange={(event) => setExpiryOption(event.target.value as ExpiryOption)}
-                        >
-                          <option value="never">Never expires</option>
-                          <option value="1h">1 Hour</option>
-                          <option value="24h">24 Hours</option>
-                          <option value="7d">7 Days</option>
-                          <option value="30d">30 Days</option>
-                        </select>
-                      </div>
-
-                      <p className="cuttly-terms-notice">
-                        By clicking Shorten URL, you agree to Tynko Terms of Service, Privacy Policy and Cookie Policy.
-                      </p>
-                    </div>
-
-                    {user && (
-                      <div className="cuttly-auth-user-bar" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8, margin: '6px 0 10px' }}>
-                        <label className="checkbox-toggle" style={{ fontSize: '0.84rem' }}>
-                          <input
-                            type="checkbox"
-                            checked={enrichWithAi}
-                            onChange={(event) => setEnrichWithAi(event.target.checked)}
-                            disabled={isSubmitting}
-                          />
-                          <span>Extract metadata and index destination for semantic search</span>
-                        </label>
-
-                        <button
-                          type="button"
-                          className="btn btn-ghost"
-                          style={{ fontSize: '0.82rem', padding: '4px 10px' }}
-                          onClick={() => void handleAnalyze()}
-                          disabled={isSubmitting || isAnalyzing}
-                        >
-                          {isAnalyzing ? 'Analyzing...' : 'Suggest Metadata'}
-                        </button>
-                      </div>
-                    )}
-
-                    {analysis && (
-                      <div className="result-panel" style={{ borderColor: 'rgba(99, 102, 241, 0.35)', background: 'rgba(99, 102, 241, 0.08)', margin: '10px 0' }}>
-                        <div className="result-top">
-                          <div>
-                            <span className="section-kicker">Link Preview</span>
-                            <h3 className="card-heading">{analysis.title}</h3>
-                          </div>
-                          <div className="link-item-actions">
-                            <span className="pill">{analysis.category}</span>
-                            <span
-                              className={`pill ${analysis.safetyStatus === 'SAFE' ? 'pill--safe' : 'pill--caution'}`}
-                              title={analysis.safetyReason}
-                            >
-                              {analysis.safetyStatus}
-                            </span>
-                          </div>
-                        </div>
-                        <p className="item-summary" style={{ marginBottom: 8 }}>{analysis.summary}</p>
-                        {analysis.suggestedSlugs.length > 0 && (
-                          <div className="chip-row" style={{ marginBottom: 0 }}>
-                            {analysis.suggestedSlugs.map((slug) => (
-                              <button
-                                key={slug}
-                                type="button"
-                                className={`chip-btn ${customSlug === slug ? 'chip-btn--active' : ''}`}
-                                onClick={() => setCustomSlug(slug)}
-                              >
-                                /{slug}
-                              </button>
-                            ))}
-                          </div>
-                        )}
-                      </div>
-                    )}
-
-                    {/* Big Full-Width Blue Button */}
-                    <button
-                      type="submit"
-                      className="cuttly-primary-submit-btn"
-                      disabled={isSubmitting || isAnalyzing}
-                    >
-                      {isSubmitting ? 'Shortening...' : 'Shorten URL'}
-                    </button>
-                  </form>
-
-                  {errorMessage && (
-                    <div className="banner-error" style={{ marginTop: 14 }} role="alert">
-                      {errorMessage}
-                    </div>
-                  )}
-
-                  {latestResult && (
-                    <div className="shorten-output-grid cuttly-result-panel">
-                      <div className="result-panel" aria-live="polite">
-                        <div className="result-top">
-                          <span className="section-kicker">Short link created</span>
-                          <div className="link-item-actions">
-                            <span className="clicks-badge">/{latestResult.shortCode}</span>
-                          </div>
-                        </div>
-                        <div className="result-main">
-                          <a
-                            href={latestResult.shortUrl}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="short-url-anchor"
-                          >
-                            {latestResult.shortUrl}
-                          </a>
-                          <CopyButton value={latestResult.shortUrl} label="Copy link" />
-                        </div>
-                        <div className="link-item-bottom">
-                          <span className="item-original-url" title={latestResult.originalUrl}>
-                            Destination: {latestResult.originalUrl}
-                          </span>
-                        </div>
-                      </div>
-
-                      <QrCodeCard
-                        url={latestResult.shortUrl}
-                        shortCode={latestResult.shortCode}
-                        title={latestResult.title || undefined}
-                      />
-                    </div>
-                  )}
-                </div>
-              </div>
-            </div>
-          </div>
-        </section>
-
-        {user && (
-          <section
-            id="workspace"
-            ref={workspaceReveal.ref}
-            className={`section-block reveal-block ${workspaceReveal.isVisible ? 'is-visible' : ''}`}
-          >
+      {currentView === 'profile' && user ? (
+        <main className="profile-page-main">
+          <section id="workspace" className="section-block">
             <div className="inner-wrap">
-              <div className="section-header">
-                <div>
-                  <span className="section-kicker">Interactive Workspace</span>
-                  <h2 className="section-title">
-                    Saved links, search, and audit for @{user.username} ({totalClicks} total clicks)
-                  </h2>
-                  <p className="section-desc">
-                    Manage your saved routes, semantic embeddings search, and security audit logs.
-                  </p>
-                </div>
+              <div className="profile-top-bar">
                 <button
                   type="button"
                   className="btn btn-ghost"
-                  onClick={() => void handleLogout()}
-                  disabled={isLoggingOut}
+                  onClick={navigateToHome}
                 >
-                  {isLoggingOut ? 'Signing out...' : 'Sign Out Session'}
+                  Back to Home
                 </button>
               </div>
 
+              <div className="section-header">
+                <div>
+                  <span className="section-kicker">Profile & Workspace</span>
+                  <h1 className="section-title">
+                    @{user.username} ({totalClicks} total clicks)
+                  </h1>
+                  <p className="section-desc">
+                    {user.email} | Manage your saved links, semantic search, and AI assistant.
+                  </p>
+                </div>
+              </div>
+
               <div className="glass-card">
-                <div className="segmented-tabs" role="tablist" aria-label="Workspace panels">
+                <div className="segmented-tabs" role="tablist" aria-label="Profile panels">
                   <button
                     type="button"
                     role="tab"
@@ -792,15 +618,6 @@ export function App() {
                     onClick={() => setActiveTab('chat')}
                   >
                     Assistant
-                  </button>
-                  <button
-                    type="button"
-                    role="tab"
-                    aria-selected={activeTab === 'audit'}
-                    className={`seg-btn ${activeTab === 'audit' ? 'seg-btn--active' : ''}`}
-                    onClick={() => setActiveTab('audit')}
-                  >
-                    Audit Log
                   </button>
                 </div>
 
@@ -842,7 +659,7 @@ export function App() {
                       <div className="empty-state">
                         {appliedQuery
                           ? 'No saved links match this filter.'
-                          : 'No short links created yet. Enter a URL above to store and index your first link.'}
+                          : 'No short links created yet. Go to Home and shorten your first link.'}
                       </div>
                     ) : (
                       <>
@@ -901,28 +718,178 @@ export function App() {
                     }}
                   />
                 )}
-
-                {activeTab === 'audit' && <AuditPanel refreshSignal={auditRefresh} />}
               </div>
             </div>
           </section>
-        )}
+        </main>
+      ) : currentView === 'settings' && user ? (
+        <main className="profile-page-main">
+          <section id="settings" className="section-block">
+            <div className="inner-wrap">
+              <div className="profile-top-bar">
+                <button
+                  type="button"
+                  className="btn btn-ghost"
+                  onClick={navigateToHome}
+                >
+                  Back to Home
+                </button>
+              </div>
 
-        <CuttlyLandingSections
-          systemInfo={systemInfo}
-          aiStatus={aiStatus}
-          onTryShortener={() => {
-            const el = document.getElementById('guest-url-input')
-            el?.focus()
-            el?.scrollIntoView({ behavior: 'smooth' })
-          }}
-        />
-      </main>
+              <div className="section-header">
+                <div>
+                  <span className="section-kicker">Account Settings</span>
+                  <h1 className="section-title">Settings for @{user.username}</h1>
+                  <p className="section-desc">
+                    Review your account details, security audit history, and active session.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  className="btn btn-ghost"
+                  onClick={() => void handleLogout()}
+                  disabled={isLoggingOut}
+                >
+                  {isLoggingOut ? 'Signing out...' : 'Sign Out Session'}
+                </button>
+              </div>
 
-      <FooterSection
-        serviceName={systemInfo?.serviceName}
-        currentHost={currentHost}
-      />
+              <div className="form-stack">
+                <div className="glass-card">
+                  <div className="settings-grid">
+                    <div className="settings-card">
+                      <h3 className="card-heading">Account Details</h3>
+                      <div className="settings-meta-list">
+                        <div><span>Username</span> <strong>@{user.username}</strong></div>
+                        <div><span>Email</span> <strong>{user.email}</strong></div>
+                        <div><span>Role</span> <strong>{user.role}</strong></div>
+                      </div>
+                    </div>
+
+                    <div className="settings-card">
+                      <h3 className="card-heading">Workspace Summary</h3>
+                      <div className="settings-meta-list">
+                        <div><span>Saved Links</span> <strong>{totalElements}</strong></div>
+                        <div><span>Total Clicks</span> <strong>{totalClicks}</strong></div>
+                        <div><span>Session Status</span> <strong>Active</strong></div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="glass-card">
+                  <h3 className="card-heading" style={{ marginBottom: 14 }}>Security & Activity Audit Log</h3>
+                  <AuditPanel refreshSignal={auditRefresh} />
+                </div>
+              </div>
+            </div>
+          </section>
+        </main>
+      ) : (
+        <main>
+          <section id="overview" className="hero-section cuttly-hero-section">
+            <div className="cuttly-hero-grid" aria-hidden="true" />
+            <div className="cuttly-hero-glow" aria-hidden="true" />
+
+            <div className="inner-wrap hero-centered-wrap cuttly-hero-wrap">
+              <div className="hero-copy hero-copy--centered">
+                <h1 className="hero-title cuttly-hero-title cuttly-hero-title--single">
+                  Shorten, share, and{' '}
+                  <span className="cuttly-hero-title-accent">track every link</span>
+                </h1>
+
+                <div className="cuttly-hero-card-container">
+                  <div className="cuttly-hero-card cuttly-hero-card--sleek">
+                    <div className="cuttly-card-head-row">
+                      <span className="cuttly-card-head-title">
+                        <span className="tab-icon" aria-hidden="true">🔗</span>
+                        <span>Shorten a URL</span>
+                      </span>
+                    </div>
+
+                    <form className="cuttly-card-form" onSubmit={handleSubmit} noValidate>
+                      <label className="sr-only" htmlFor="guest-url-input">
+                        Paste a long URL
+                      </label>
+                      <div className="cuttly-inline-bar">
+                        <input
+                          id="guest-url-input"
+                          type="url"
+                          className="cuttly-inline-input"
+                          placeholder="Paste a long URL, e.g. https://example.com/shorten-it"
+                          maxLength={systemInfo?.maxUrlLength}
+                          value={urlInput}
+                          onChange={(event) => {
+                            setUrlInput(event.target.value)
+                            if (errorMessage) setErrorMessage(null)
+                          }}
+                        />
+                        <button
+                          type="submit"
+                          className="cuttly-inline-submit-btn"
+                          disabled={isSubmitting}
+                        >
+                          {isSubmitting ? 'Shortening...' : 'Shorten URL'}
+                        </button>
+                      </div>
+                    </form>
+
+                    {errorMessage && (
+                      <div className="banner-error" style={{ marginTop: 14 }} role="alert">
+                        {errorMessage}
+                      </div>
+                    )}
+
+                    {latestResult && (
+                      <div className="cuttly-compact-result" aria-live="polite">
+                        <div className="cuttly-compact-result-row">
+                          <div className="cuttly-compact-result-link">
+                            <span className="cuttly-result-live-dot" aria-hidden="true" />
+                            <a
+                              href={latestResult.shortUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="short-url-anchor"
+                            >
+                              {latestResult.shortUrl}
+                            </a>
+                          </div>
+
+                          <div className="cuttly-compact-actions">
+                            <CopyButton value={latestResult.shortUrl} label="Copy link" />
+                            <button
+                              type="button"
+                              className={`copy-btn cuttly-qr-toggle-btn ${showQr ? 'cuttly-qr-toggle-btn--active' : ''}`}
+                              onClick={() => setShowQr((prev) => !prev)}
+                              aria-expanded={showQr}
+                            >
+                              {showQr ? 'Hide QR' : 'Show QR'}
+                            </button>
+                          </div>
+                        </div>
+
+                        {showQr && (
+                          <div className="cuttly-qr-drawer">
+                            <QrCodeCard
+                              url={latestResult.shortUrl}
+                              shortCode={latestResult.shortCode}
+                              title={latestResult.title || undefined}
+                            />
+                          </div>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <CuttlyLandingSections />
+        </main>
+      )}
+
+      <FooterSection />
     </div>
   )
 }

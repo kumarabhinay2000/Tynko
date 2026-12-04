@@ -117,7 +117,8 @@ public class AiLinkService {
 
         String message;
         if (aiEnabled && vectorReady) {
-            message = "AI & pgvector RAG ready (" + chatProvider + " / " + chatModelName + ").";
+            message = "AI & RAG Vector Search ready (" + chatProvider + " / " + chatModelName + " + "
+                    + embeddingProvider + ").";
         } else if (aiEnabled) {
             message = "Chat AI ready (" + chatProvider + " / " + chatModelName + ").";
         } else if (!disabledReason.isBlank()) {
@@ -552,6 +553,7 @@ public class AiLinkService {
         return switch (provider.toLowerCase()) {
             case "openai" -> "text-embedding-3-small";
             case "ollama" -> "nomic-embed-text";
+            case "local" -> "tynko-local-384";
             case "none" -> "none";
             default -> "text-embedding-004";
         };

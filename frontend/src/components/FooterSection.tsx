@@ -1,12 +1,4 @@
-interface FooterSectionProps {
-  serviceName?: string
-  currentHost?: string
-}
-
-export function FooterSection({
-  serviceName = 'url-shorter-backend',
-  currentHost = '',
-}: FooterSectionProps) {
+export function FooterSection() {
   return (
     <footer className="site-footer">
       <div className="inner-wrap footer-inner-grid">
@@ -20,68 +12,28 @@ export function FooterSection({
           </div>
 
           <p className="footer-brand-desc">
-            High performance URL shortening, custom branded links, instant downloadable QR codes, and click analytics designed for speed and security.
+            Fast link shortening, instant QR codes, and real-time click analytics built for clean sharing.
           </p>
-
-          <div className="footer-system-status">
-            <span className="status-dot-pulse" aria-hidden="true" />
-            <span>Service {serviceName} active</span>
-          </div>
         </div>
 
-        {/* Product Column */}
+        {/* Shortener Column */}
         <div className="footer-col">
           <h4 className="footer-col-title">Shortener</h4>
           <ul className="footer-link-list">
-            <li><a href="#workspace">Shorten Link</a></li>
-            <li><a href="#workspace">Instant QR Code</a></li>
-            <li><a href="#features">Custom Slugs</a></li>
-            <li><a href="#features">Auto-Expiration</a></li>
+            <li><a href="#overview">Shorten Link</a></li>
+            <li><a href="#overview">Instant QR Code</a></li>
+            <li><a href="#profile">My Profile</a></li>
           </ul>
         </div>
 
-        {/* How It Works Column */}
+        {/* Platform Column */}
         <div className="footer-col">
           <h4 className="footer-col-title">Platform</h4>
           <ul className="footer-link-list">
-            <li><a href="#features">How It Works</a></li>
-            <li><a href="#features">AI Tagging</a></li>
-            <li><a href="#workspace">Live Click Tracker</a></li>
-            <li><a href="#workspace">Audit Vault</a></li>
+            <li><a href="#overview">How It Works</a></li>
+            <li><a href="#profile">Live Click Tracker</a></li>
+            <li><a href="#profile">AI Link Search</a></li>
           </ul>
-        </div>
-
-        {/* Developer Column */}
-        <div className="footer-col">
-          <h4 className="footer-col-title">Developers</h4>
-          <ul className="footer-link-list">
-            <li>
-              <a href="/swagger-ui.html" target="_blank" rel="noopener noreferrer">
-                Swagger API Docs
-              </a>
-            </li>
-            <li>
-              <a href="/actuator/health" target="_blank" rel="noopener noreferrer">
-                System Health Probe
-              </a>
-            </li>
-            <li>
-              <a href="/actuator/prometheus" target="_blank" rel="noopener noreferrer">
-                Prometheus Metrics
-              </a>
-            </li>
-          </ul>
-        </div>
-      </div>
-
-      <div className="footer-bottom-bar">
-        <div className="inner-wrap footer-bottom-inner">
-          <div className="footer-copy">
-            (c) 2026 Tynko. High performance URL router and QR studio.
-          </div>
-          <div className="footer-meta-host">
-            Connected host: {currentHost || 'localhost'}
-          </div>
         </div>
       </div>
     </footer>
